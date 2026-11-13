@@ -105,7 +105,15 @@ skills/dartr-function-review/
 
 The conventions catalogue was extracted from **"For the Developer"**
 (Georges, Gruber & Mijangos 2021, v2) and modernised against the current
-dartR.base codebase. Each rule is marked:
+dartR.base codebase. The guide itself has been rewritten as
+[`docs/developer-guide.qmd`](docs/developer-guide.qmd) (rendered:
+[HTML](docs/developer-guide.html), [PDF](docs/developer-guide.pdf)),
+version 3.0, teaching the conventions by example on `gl.report.callrate`
+and `gl.filter.callrate` and citing the rule IDs. The 2021 original is
+kept in `docs/archive/`. The catalogue is the single source of truth for
+rules: `scripts/check-rule-ids.sh` (also run in CI) fails if the guide or
+this README cites a rule ID the catalogue does not define. Each rule is
+marked:
 
 - **[confirmed]** (34 rules) — matches current code; the skill enforces it.
 - **[proposed]** (14 rules) — modernisation awaiting team ratification;

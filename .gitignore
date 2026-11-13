@@ -1,0 +1,13 @@
+# RStudio
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+
+# macOS
+.DS_Store
+
+# Quarto render leftovers
+/.quarto/
+*_files/

@@ -1,0 +1,1000 @@
+---
+title: "dartRverse for the Developer"
+subtitle: "How a dartR function is built, documented, tested and contributed"
+author: "Arthur Georges, Bernd Gruber and Luis Mijangos"
+date: 2026-09-15
+version: "3.0 (draft for team review)"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    theme: cosmo
+    embed-resources: true
+  pdf:
+    pdf-engine: xelatex
+    toc: true
+    number-sections: true
+    geometry: margin=2.5cm
+    mainfont: "Helvetica Neue"
+    monofont: "Menlo"
+    fontsize: 11pt
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+## About this guide
+
+This is the third edition of the guide first written in 2021 as *SNP
+Analysis using dartR: For the Developer*. Two things have changed since
+then.
+
+The package has become a suite. `dartR` is no longer maintained; its
+functions now live in `dartR.base`, `dartR.popgen`, `dartR.spatial`,
+`dartR.captive`, `dartR.sexlinked` and `dartR.sim`, with the example
+datasets in `dartR.data`. The umbrella package `dartRverse` installs and
+loads them together.
+
+The conventions in this guide are now also a machine-checked catalogue.
+Each practice below cites a rule identifier such as `FS2` or `DAT3`. The
+rules live in
+`skills/dartr-function-review/references/dartr-conventions.md` in the
+`dartrverse-skills` repository, and a Claude Code skill in the same
+repository reviews functions against them (see @sec-campaign). A rule
+marked **\[proposed\]** in the catalogue is a modernisation the team has
+not yet ratified. This guide labels those the same way.
+
+Two functions from `dartR.base` are used as worked examples throughout,
+because both were reviewed and corrected in August 2026 and show the
+current conventions end to end:
+
+- `gl.report.callrate()`, a read-only report function.
+- `gl.filter.callrate()`, its matched filter, which modifies the object.
+
+Arthur nominated `gl.report.bases()` as the model function for roxygen
+documentation. Where the callrate pair and `gl.report.bases()` differ,
+this guide follows `gl.report.bases()`.
+
+## The anatomy of a function {#sec-anatomy}
+
+Every exported `gl.*` function follows one structure. The order matters:
+checks come before work, and the reader of any dartR file should find
+the same landmarks in the same places.
+
+1.  Roxygen header: name, title, family, description, details,
+    parameters, return, author and custodian, examples, export.
+2.  Function definition, with `verbose = NULL` as the last parameter
+    before `...`.
+3.  `SET VERBOSITY` with `gl.check.verbosity()` (`FS2`).
+4.  `SET WORKING DIRECTORY` with `gl.check.wd()` when the function
+    writes files (`FS7`).
+5.  `SET COLOURS` when the function plots (`PLT1`).
+6.  `FLAG SCRIPT START` with `utils.flag.start()` (`FS3`).
+7.  `CHECK DATATYPE` with `utils.check.datatype()` (`FS4`).
+8.  `FUNCTION SPECIFIC ERROR CHECKING`: dependency guards, then
+    parameter validation (`FS5`, `DEP1`).
+9.  `DO THE JOB` (`FS6`).
+10. Plots: build, display if asked, save if asked (`PLT1` to `PLT3`).
+11. `ADD TO HISTORY`, only when a modified genlight object is returned
+    (`FS8`).
+12. `FLAG SCRIPT END` (`FS9`).
+13. `RETURN` (`FS10`).
+
+One exported function per file, and the file is named after the
+function: `gl.filter.callrate.r` (`FS1`). Function names are lower case
+with dots: `gl.<verb>.<noun>`. Internal helpers are named `utils.*` and
+are not exported unless another package needs them.
+
+The proforma in @sec-proforma has this skeleton ready to copy.
+
+## Roxygen documentation {#sec-roxygen}
+
+dartR uses roxygen2. The lines starting with `#'` above the function
+generate the help page (`man/*.Rd`), the `NAMESPACE` entry and the
+`Collate` field. After editing a header, run `devtools::document()` in
+the same change so the `.Rd` file and `NAMESPACE` stay in sync (`DOC4`).
+A pull request with a changed header and an unchanged `.Rd` file is a
+review finding.
+
+### Tag order and content
+
+The house order is fixed (`DOC1`): `@name`, `@title`, `@family`,
+`@description`, `@details`, `@param`, `@return`, `@author`, `@examples`,
+`@export`, with `@references` and `@seealso` where relevant. The 2021
+edition put `@details` after `@param`; the team ratified the order above
+in August 2026 after four reviews had already applied it.
+
+The header of `gl.report.bases()`, abridged, shows the current form:
+
+``` r
+#' @name gl.report.bases
+#' @title Reports summary of base pair frequencies
+#' @family matched reports
+#'
+#' @description
+#' Calculates the frequencies of the four DNA nucleotide bases:
+#' adenine (A), cytosine (C), guanine (G) and thymine (T), and the frequency
+#' of transitions (Ts) and transversions (Tv) in a DArT genlight object.
+#'
+#' @details
+#' The function checks first if trimmed sequences are included in the
+#' locus metadata (@@other$loc.metrics$TrimmedSequence), and if so, tallies
+#' up the numbers of A, T, G and C bases. ...
+#'
+#' @param x Name of the genlight object containing the SNP or presence/absence
+#' (SilicoDArT) data [required].
+#' @param plot.display If TRUE, resultant plots are displayed in the plot
+#' window [default TRUE].
+#' @param plot.theme Theme for the plot. See Details for options
+#' [default theme_dartR()].
+#' @param plot.colors List of two color names for the borders and fill of the
+#' plots [default c("#2171B5","#6BAED6")].
+#' @param plot.dir Directory to save the plot RDS files [default as specified
+#' by the global working directory or tempdir()].
+#' @param plot.file Name for the RDS binary file to save (base name only,
+#' exclude extension) [default NULL].
+#' @param verbose Verbosity: 0, silent or fatal errors; 1, begin and end; 2,
+#' progress log; 3, progress and results summary; 5, full report
+#' [default NULL, adopting the global verbosity set by gl.set.verbosity(),
+#' or 2 if no global is set].
+#' @param ... Parameters passed to function \link[ggplot2]{ggsave},
+#' such as width and height, when the ggplot is to be saved.
+#'
+#' @return The unchanged genlight object
+#'
+#' @author Author(s): Arthur Georges. Custodian: Arthur Georges -- Post to
+#' \url{https://groups.google.com/d/forum/dartr}
+#'
+#' @examples
+#' # SNP data
+#' if (isTRUE(getOption("dartR_fbm"))) testset.gl <- gl.gen2fbm(testset.gl)
+#'   out <- gl.report.bases(testset.gl)
+#' # Tag P/A data
+#'   out <- gl.report.bases(testset.gs)
+#' @export
+```
+
+Points that reviewers check:
+
+- `@title` does not end in a full stop. `@description` is one short
+  paragraph.
+- Every `@param` ends with `[required]` or `[default <value>]`, and the
+  stated default matches the signature. A mismatch (the 2021
+  `gl.report.callrate()` said `bins` defaulted to 25 while the code
+  said 50) is a finding.
+- The `verbose` parameter text is the standard one (`DOC2`). Use the
+  `gl.report.bases()` wording above; the shorter "\[default 2, unless
+  specified using gl.set.verbosity\]" survives in many files and is
+  accepted until the team decides on one.
+- `@author` names both an author and a custodian, as two labelled parts,
+  even when they are the same person (`DOC7`, proposed). The custodian
+  is the person who answers questions about the function on the dartR
+  Google Group.
+- Every claim in `@description` and `@details` must be true of the code
+  as it stands, and every verbose level promised must print something
+  (`DOC5`, proposed). The review campaign tests this empirically.
+- ASCII only in roxygen (`DOC6`, proposed): no curly quotes, arrows or
+  accented characters, so the PDF manual builds on every platform.
+
+### Examples
+
+Examples run on CRAN, so they use the small packaged datasets (`TST1`)
+and must be fast (`DOC3`). Wrap slow or toolchain-dependent examples in
+`\donttest{}`, but note that CRAN's incoming checks do run `\donttest`
+blocks. Examples are also the first thing a user copies, so they must
+call only parameters the function has. The 2021 `gl.report.callrate()`
+examples passed `by.pop = TRUE`, which the function never had; `...`
+swallowed it silently and the user believed a per-population report had
+run.
+
+The line
+
+``` r
+#' if (isTRUE(getOption("dartR_fbm"))) testset.gl <- gl.gen2fbm(testset.gl)
+```
+
+lets the same example exercise the file-backed genotype storage
+described in @sec-fbm when the `dartR_fbm` option is set.
+
+## A read-only function, section by section {#sec-report}
+
+`gl.report.callrate()` reports the call rate by locus or by individual,
+prints a quantile table and draws a boxplot and histogram. The full file
+is `R/gl.report.callrate.r` in `dartR.base`. What follows is that file
+with the job itself abridged.
+
+### Definition
+
+``` r
+gl.report.callrate <- function(x,
+                               method = "loc",
+                               ind.to.list = 20,
+                               plot.display = TRUE,
+                               plot.theme = theme_dartR(),
+                               plot.colors = NULL,
+                               plot.dir = NULL,
+                               plot.file = NULL,
+                               bins = 50,
+                               verbose = NULL,
+                               ...) {
+```
+
+The plotting parameters are named with dots, `plot.theme` and
+`plot.colors`, not the underscores of the 2021 edition (`PLT1`).
+`plot.colors` defaults to `NULL` and is resolved inside the function, so
+the help page can state the actual default colours.
+
+### Set verbosity
+
+``` r
+  # SET VERBOSITY
+  verbose <- gl.check.verbosity(verbose)
+```
+
+`gl.check.verbosity()` returns the value passed by the user, or the
+session default set with `gl.set.verbosity()`, or 2 (`FS2`). The 2021
+edition named `gl.set.verbosity()` here; that function sets the session
+default and is not the entry-point check.
+
+### Working directory and colours
+
+``` r
+  # SET WORKING DIRECTORY
+  plot.dir <- gl.check.wd(plot.dir, verbose = 0)
+
+  # SET COLOURS
+  if (is.null(plot.colors)) {
+    plot.colors <- c("#2171B5", "#6BAED6")
+  } else {
+    if (length(plot.colors) > 2) {
+      if (verbose >= 2) {
+        cat(warn("  More than 2 colors specified, only the first 2 are used\n"))
+      }
+      plot.colors <- plot.colors[1:2]
+    }
+  }
+```
+
+A function that writes files never writes to the working directory
+unchecked (`FS7`). `gl.check.wd()` resolves `plot.dir` to the directory
+the user gave, the session default set with `gl.set.wd()`, or
+`tempdir()`. The colour block is the house pattern for a recoverable
+input problem: warn at `verbose >= 2`, then coerce.
+
+### Flag the start and check the data type
+
+``` r
+  # FLAG SCRIPT START
+  funname <- match.call()[[1]]
+  utils.flag.start(func = funname, verbose = verbose)
+
+  # CHECK DATATYPE
+  datatype <- utils.check.datatype(x, verbose = verbose)
+```
+
+`utils.flag.start()` announces the function at `verbose >= 1` (`FS3`).
+Its `build =` argument is optional and many files still pass a build
+string; new code can omit it.
+
+`utils.check.datatype()` confirms `x` is a genlight or dartR object and
+returns `"SNP"` or `"SilicoDArT"` (`FS4`). It takes an `accept =`
+argument for functions that work on other inputs (`dist`, `fd`,
+`matrix`). It was called `gl.check.datatype()` in 2021.
+
+The function then makes sure the object carries the dartR class (see
+@sec-data):
+
+``` r
+  if (!is(x, "dartR")) {
+    class(x) <- "dartR"
+    if (verbose > 2) {
+      cat(warn("Warning: Standard adegenet genlight object encountered. Converted to compatible dartR genlight object\n"))
+    }
+  }
+```
+
+Test class membership with `is(x, "dartR")` or
+`inherits(x, "genlight")`, not `class(x)[1] == "genlight"` as the 2021
+proforma did (`FS11`, proposed). The dartR class extends genlight, so
+the old test fails on every dartR object.
+
+### Function-specific checks
+
+``` r
+  # FUNCTION SPECIFIC ERROR CHECKING
+  if (!method %in% c("loc", "ind")) {
+    if (verbose >= 1) {
+      cat(warn("  Warning: method must be either 'loc' or 'ind', set to 'loc'\n"))
+    }
+    method <- "loc"
+  }
+```
+
+Validate every parameter before doing any work (`FS5`). Before the
+August 2026 review, `method = "pop"` matched neither branch and the
+function returned silently with no output and no plot. Two responses are
+acceptable. Warn and coerce, as here, when a sensible default exists.
+Stop with `stop(error("..."))` when it does not; a fatal error fires at
+every verbosity level (`VRB3`).
+
+If the function needs a package listed under `Suggests`, guard it here
+(`DEP1`):
+
+``` r
+  pkg <- "HardyWeinberg"
+  if (!(requireNamespace(pkg, quietly = TRUE))) {
+    stop(error("Package", pkg, "needed for this function to work. Please install it.\n"))
+  }
+```
+
+### Hold the input
+
+``` r
+  # Hold the input so the function can return it unaltered, as documented
+  hold <- x
+
+  # In case the call rate is not up to date, recalculate for the report
+  x <- utils.recalc.callrate(x, verbose = 0)
+  if (verbose == 0) plot.display <- FALSE
+```
+
+A report function promises to return its input unchanged. This one must
+recalculate call rate to report fresh numbers, so it keeps a copy of the
+input and returns that copy at the end. Before the review it returned
+the recalculated object, which contradicted its own help page. The rule
+for the `report` family: the input comes back untouched and no history
+is appended (`FS8`).
+
+The last line is the graphics half of the silence rule: at `verbose = 0`
+nothing prints and nothing plots (`VRB5`, see @sec-verbosity).
+
+### Do the job
+
+``` r
+  # DO THE JOB
+  if (method == "loc") {
+    callrate <- x@other$loc.metrics$CallRate
+
+    if (verbose >= 1) {
+      stats <- summary(callrate)
+      cat("  Reporting Call Rate by Locus\n")
+      ...
+      print(df)
+    }
+```
+
+Result tables print at `verbose >= 1`. Before the review both tables
+printed unconditionally, 33 lines at `verbose = 0`. The level was
+ratified when the same defect was fixed in `gl.report.bases()`.
+
+### Plots
+
+``` r
+    p1 <- ggplot(data.frame(callrate), aes(y = callrate)) +
+      geom_boxplot(color = plot.colors[1], fill = plot.colors[2]) +
+      coord_flip() + plot.theme + ...
+    p2 <- ggplot(data.frame(callrate), aes(x = callrate)) +
+      geom_histogram(bins = bins, color = plot.colors[1], fill = plot.colors[2]) +
+      ...
+    p3 <- (p1 / p2) + plot_layout(heights = c(1, 4))
+    if (plot.display) print(p3)
+
+    if (!is.null(plot.file)) {
+      tmp <- utils.plot.save(p3, dir = plot.dir, file = plot.file,
+                             verbose = verbose)
+    }
+```
+
+Plots are ggplot2, styled with `plot.theme` (default `theme_dartR()`)
+and `plot.colors`, and combined with patchwork (`PLT1`). Themes, colours
+and palettes (`two_colors`, `discrete_palette` and others) are defined
+in `R/zzz.r`.
+
+Saving has changed since 2021. The current idiom is `plot.file` plus
+`plot.dir` and `utils.plot.save()`, which writes the ggplot object as an
+RDS file the user can reload and modify for publication (`PLT2`,
+proposed). The 2021 idiom, saving an RDS file to `tempdir()` for later
+retrieval, survives in about 60 files, and the retrieval functions it
+relied on, `gl.list.reports()` and `gl.print.reports()`, no longer ship
+in `dartR.base`. The recommendation is to migrate a file to the new
+idiom whenever it is touched.
+
+Results never depend on plotting (`PLT3`). Compute and return the result
+whether or not `plot.display` is `TRUE`, and never let a plotting
+failure empty the returned object. `gl.test.heterozygosity()` once broke
+this rule.
+
+### Flag the end and return
+
+``` r
+  # FLAG SCRIPT END
+  if (verbose >= 1) {
+    cat(report("Completed:", funname, "\n"))
+  }
+
+  # RETURN the input unaltered, as documented
+  invisible(hold)
+}
+```
+
+Announce completion to match the start (`FS9`). Return explicitly
+(`FS10`): `return(x)` when the user will assign the result,
+`invisible(x)` when printing the object on a bare call would be noise,
+as for a report.
+
+## A modifying function {#sec-modify}
+
+`gl.filter.callrate()` removes loci or individuals below a call-rate
+threshold. Its preamble matches @sec-report. What differs is everything
+a function must do when it changes the object.
+
+### Keep genotypes and metadata in step
+
+``` r
+    index <- x@other$loc.metrics$CallRate >= threshold
+    x2 <- x[, index]
+    x2@other$loc.metrics <- x@other$loc.metrics[index, ]
+```
+
+Any manipulation of the genotypes must be matched by the same
+manipulation of the metadata: `loc.metrics` rows track loci one to one,
+and `ind.metrics`, `pop` and `ploidy` track individuals one to one
+(`DAT2`). adegenet does not do this for you in every case, so do not
+rely on the `[` method having done it. Subset `loc.metrics` from the
+original object by the same index; the assignment is correct whether or
+not `[` already handled it (`DAT3`). Prefer a positive index over
+dropping by name, because duplicate locus names make name-based dropping
+unsafe.
+
+Historical bugs in this class: `gl.impute()` returning genotypes and
+metadata of different lengths, and a per-population heterozygosity
+vector recycled silently across populations.
+
+### Keep the flags honest
+
+``` r
+        if (recalc) {
+            x2 <- gl.recalc.metrics(x2, verbose = verbose)
+        } else {
+            x2@other$loc.metrics.flags$AvgPIC <- FALSE
+            x2@other$loc.metrics.flags$OneRatioRef <- FALSE
+            x2@other$loc.metrics.flags$maf <- FALSE
+            x2@other$loc.metrics.flags$FreqHets <- FALSE
+            ...
+        }
+```
+
+Removing individuals invalidates every locus metric: call rate, allele
+frequencies, PIC, heterozygosity counts. Either recalculate them with
+`gl.recalc.metrics()` or set the matching entries of
+`@other$loc.metrics.flags` to `FALSE` so downstream functions know to
+recalculate (`DAT4`). Removing loci does not change the per-locus
+metrics, but it may leave loci that are now monomorphic, hence the
+`mono.rm` parameter and the `monomorphs` flag.
+
+### Preserve ploidy
+
+SNP data are coded 0, 1, 2 and `NA` with ploidy 2. SilicoDArT data are
+coded 0, 1 and `NA` with ploidy 1 (`DAT1`). Any code path that builds or
+transforms a genlight object must carry ploidy through. `gl.read.csv()`
+once lost ploidy on conversion to file-backed storage; the review
+campaign checks ploidy on every returned object.
+
+### Append to the history
+
+``` r
+    # ADD TO HISTORY
+    nh <- length(x2@other$history)
+    x2@other$history[[nh + 1]] <- match.call()
+
+    # FLAG SCRIPT END
+    if (verbose > 0) {
+      cat(report("Completed:", funname, "\n"))
+    }
+
+    invisible(x2)
+```
+
+Append the call when, and only when, the function returns a modified
+object (`FS8`). Append it to the object actually being returned. A
+function with several exit branches must append on each;
+`gl.subsample.ind()` once attached its history entry to an undefined
+variable on the `mono.rm = TRUE` branch. The user can then trace the
+object with `gl.print.history()`.
+
+## Messages and verbosity {#sec-verbosity}
+
+The `verbose` scale (`VRB1`):
+
+| Level | Meaning                                            |
+|-------|----------------------------------------------------|
+| 0     | Silent. Only fatal errors. For batch processing.   |
+| 1     | Begin and end of the function, plus result tables. |
+| 2     | Brief progress messages and warnings. The default. |
+| 3     | Progress and a results summary.                    |
+| 5     | Full report.                                       |
+
+Level 4 is reserved. Do not invent behaviour for it.
+
+Messages are coloured with the crayon helpers defined in `R/zzz.r`
+(`VRB2`): `error()` red, inside `stop()`; `warn()` yellow; `report()`
+green; `important()` blue; `code()` cyan. Never `cat()` a raw uncoloured
+message to the user. When testing a function outside a built package,
+source `R/zzz.r` first so the helpers, theme and colours exist.
+
+``` r
+cat(report("Completed:", funname, "\n"))
+stop(error("Data must include Trimmed Sequences\n"))
+```
+
+Gate warnings at `verbose >= 2` (`VRB3`). A warning that tells the user
+their output is partial (a cap was hit, loci were exempted from
+processing) prints at `verbose >= 1`, so a user running quietly still
+learns about it (`VRB4`, proposed). Fatal errors are never gated.
+
+`verbose = 0` means fully silent: no console output of any kind, and no
+plot, even when the function's own plot parameter defaults to `TRUE`
+(`VRB5`, proposed). Both halves are checked empirically in review:
+`capture.output()` must be empty, and no plot window may open. The idiom
+is the one line `if (verbose == 0) plot.display <- FALSE` after setting
+verbosity.
+
+## The data structure {#sec-data}
+
+dartR stores SNP data in a genlight object, the compact bit-level class
+from adegenet (Jombart 2008; Jombart and Ahmed 2011). Since 2023 dartR
+defines its own S4 class, `dartR`, which extends genlight. Every
+adegenet method still works on a dartR object. An object built outside
+dartR may lack the slots below; run `gl.compliance.check()` on it before
+use, or write the function to fail with a clear message when structure
+is missing (`DAT5`).
+
+The three additions to a plain genlight are all in the `@other` slot.
+
+### Locus metadata
+
+`@other$loc.metrics` is a data frame with one row per locus, in locus
+order. It holds the metrics from the DArT report (`AlleleID`, `CloneID`,
+`CallRate`, `OneRatioRef`, `FreqHomRef`, `PICSnp`, `RepAvg`,
+`TrimmedSequence` and others) plus metrics dartR computes on read, such
+as `rdepth` and `maf`.
+
+``` r
+names(gl@other$loc.metrics)
+gl@other$loc.metrics$RepAvg[1:10]
+gl@other$loc.metrics$newvariable <- vector   # add a metric
+```
+
+### Individual metadata
+
+`@other$ind.metrics` is a data frame with one row per individual, in
+individual order, usually supplied by the user. Two columns are special:
+`id`, the unique sample identifier, and `pop`, the population label.
+Reach them through the adegenet accessors:
+
+``` r
+pop(gl)
+popNames(gl)
+indNames(gl)
+table(pop(gl))
+names(gl@other$ind.metrics)
+```
+
+### Flags
+
+`@other$loc.metrics.flags` is a list of logicals, one per locus metric,
+that records whether the metric is current. The `monomorphs` flag
+records whether monomorphic loci have been removed. Your function reads
+the flags to decide whether to recalculate and sets them to `FALSE` when
+it invalidates a metric (`DAT4`).
+
+``` r
+testset.gl@other$loc.metrics.flags
+```
+
+### History
+
+`@other$history` is a list of the calls that produced the object. See
+@sec-modify for when to append.
+
+### File-backed genotypes {#sec-fbm}
+
+Datasets now reach hundreds of thousands of loci and thousands of
+individuals. A dartR object can therefore hold its genotypes in an
+`FBM.code256` matrix from the bigstatsr package, stored on disk, in the
+`@fbm` slot, with the in-memory `@gen` slot empty. `gl.gen2fbm()`
+converts in that direction, block by block, and `gl.fbm2gen()` converts
+back. Setting `options(dartR_fbm = TRUE)` makes the packaged examples
+run on file-backed objects.
+
+The rule for new code (`DAT6`, proposed): a function must work on a
+file-backed object or refuse it with a clear message. Avoid
+`as.matrix(x)` when an accessor such as `glNA()`, the locus metrics, or
+column-wise access serves. A function that silently materialises a 100
+GB matrix is a review finding.
+
+### Traps for the unwary
+
+- `as.matrix(x)` densifies the whole object. On a large dataset it is
+  slow; on a file-backed object it may not fit in memory.
+- Subsetting with `[` gives you new genotypes. Whether it also subsets
+  `loc.metrics` depends on the method that was dispatched. Re-subset the
+  metadata yourself (`DAT3`).
+- `class(x)[1]` is `"dartR"`, not `"genlight"`. Use `is()` or
+  `inherits()`.
+- Deleting individuals leaves every locus metric stale until the flags
+  are reset or the metrics recalculated.
+
+## Style and stability {#sec-style}
+
+### Write for the next reader
+
+Write for the person who picks the file up in five years, possibly you
+(`STY1`). Comment the *why* and the non-obvious, not what the line
+plainly does. Indent conditional and repetition blocks. Wrap at 80
+characters; in RStudio, Tools, Global Options, Code, Display, Show
+margin.
+
+Prefer base R or established utility packages to constructs that behave
+differently by context (`STY3`). Call functions from dependency packages
+with their namespace, `stringr::str_split()`, so the reader knows where
+they come from (`DEP2`).
+
+For layout and naming, follow the tidyverse style guide
+(<https://style.tidyverse.org>) in new code (`STY4`, proposed, replacing
+the 2021 pointer to the first edition of *Advanced R*). Do not reformat
+code you are not otherwise changing; a diff that mixes reformatting with
+a fix cannot be reviewed.
+
+### Write efficient code
+
+Comprehensibility comes first, but do not be needlessly slow. The common
+mistake is recomputing inside a loop something that does not depend on
+the loop index:
+
+``` r
+for (i in 1:nLoc(x)) {
+  n <- nInd(x)
+  var[i] <- sum(as.matrix(x)[i, ]) / n
+}
+```
+
+This converts the whole object to a matrix on every iteration. Hoist the
+invariants (`STY2`):
+
+``` r
+mat <- as.matrix(x)
+n <- nInd(x)
+for (i in seq_len(nLoc(x))) {
+  var[i] <- sum(mat[i, ])
+}
+var <- var / n
+```
+
+On a file-backed object even the single `as.matrix()` may be too much;
+see `DAT6`.
+
+### Do not change behaviour silently
+
+The suite is consumed by the sibling packages, by the dartR graphical
+interface generator (`dartr2shiny`) and by users' saved scripts, so an
+argument's meaning is part of the contract (`API1`, proposed). The
+cautionary case: the `threshold` argument of `gl.filter.hamming()`
+changed from a proportion to a base count. Legacy calls with
+`threshold = 0.2` were silently truncated to 0 and filtered nothing. If
+a meaning, a default or a numerical output must change:
+
+1.  Get the custodian's approval for the consequence, not just the fix.
+2.  Guard the old form where possible, so a proportion-style value
+    raises an informative error instead of being reinterpreted.
+3.  Record the change in `NEWS.md`.
+4.  Grep the sibling `dartR.*` packages and `dartr2shiny` for callers
+    before merging (`API3`, proposed).
+
+Remove or rename a parameter loudly. Never let `...` absorb an argument
+the function no longer has (`API2`, proposed).
+
+### Etiquette
+
+Do not rewrite another developer's function without first discussing the
+problem and your proposed fix with them, and match the file's existing
+formatting (`STY5`). The review campaign's report-then-approve workflow
+(@sec-campaign) is how this rule is kept at scale.
+
+## Testing {#sec-testing}
+
+The 2021 edition had no tests. The packages now use testthat (version 3
+or later, declared in `Suggests`) with test files in `tests/testthat/`,
+one per function, named `test-<function>.R`. The review campaign is
+creating most of them, so the suite is growing function by function.
+
+### Datasets
+
+Use the packaged datasets from `dartR.data` for examples and tests
+(`TST1`): `testset.gl` (SNP), `testset.gs` (SilicoDArT), `platypus.gl`
+(includes `TrimmedSequence`), `possums.gl` (ten populations), and
+`bandicoot.gl`, `EYR`, `LBP` and `YTH`. They are small enough for CRAN.
+
+### Snapshot before you modify
+
+Before changing a function, write a test that records what it does today
+on reference data: dimensions of the returned object, ploidy, key
+numerical values, row counts of `loc.metrics` and `ind.metrics`, history
+length (`TST2`, proposed). Record current behaviour, bugs included. The
+point is to detect change, not to assert correctness. After the fix,
+every difference must map to a change you intended. From
+`tests/testthat/test-gl.filter.callrate.R`:
+
+``` r
+test_that("gl.filter.callrate method='loc' removes loci below threshold (SNP)", {
+  x <- testset.gl
+  out <- capture.output(
+    x2 <- gl.filter.callrate(x, method = "loc", threshold = 0.9,
+                             plot.display = FALSE, verbose = 0))
+  x_rc <- utils.recalc.callrate(x, verbose = 0)
+  expected_keep <- sum(x_rc@other$loc.metrics$CallRate >= 0.9)
+  expect_equal(nLoc(x2), expected_keep)
+  expect_true(all(x2@other$loc.metrics$CallRate >= 0.9))
+  expect_equal(nrow(x2@other$loc.metrics), nLoc(x2))
+  expect_equal(nInd(x2), nInd(x))
+  expect_true(all(ploidy(x2) == 2))
+  expect_length(x2@other$history, length(x@other$history) + 1)
+})
+```
+
+Note the independent check: the expected locus count is computed from a
+recalculated call rate, not read back from the function under test. Wrap
+the call in `capture.output()` so a test run stays quiet, and set a seed
+when the function is stochastic. When a function cannot be snapshotted
+(pure plotting, interactive input), say so in the pull request rather
+than skipping silently.
+
+### Evidence in every fix
+
+A claimed fix carries its evidence in the pull request: the failing case
+before, the passing case after, or a property check such as a
+brute-force verification of an algorithmic guarantee (`TST3`, proposed).
+"Should now work" is not evidence.
+
+Whether to set `Config/testthat/edition: 3` in each `DESCRIPTION` or
+call `local_edition(3)` per test is an open question for the team.
+
+## Contributing your work {#sec-contributing}
+
+### Where things live
+
+Each package has its own repository under
+<https://github.com/green-striped-gecko>: `dartR.base`, `dartR.data`,
+`dartR.popgen`, `dartR.spatial`, `dartR.captive`, `dartR.sexlinked`,
+`dartR.sim`, and the umbrella `dartRverse`. A function belongs in the
+package whose users call it; several functions moved packages during the
+2026 campaign because their only callers lived elsewhere.
+
+### Branch flow
+
+Every repository has three kinds of branch (`GIT1`):
+
+```         
+dev_<name>  -->  dev  -->  main
+(yours)         (integration, beta)   (release, CRAN)
+```
+
+`main` is what CRAN has. `dev` is the integration branch, installable by
+users who want the latest features at some risk. `dev_<name>` is your
+personal branch, created from `dev`. Never commit to `dev` or `main`
+directly, and never move against the arrows. The 2021 names `master` and
+`Beta` are gone.
+
+The working cycle:
+
+1.  Sync your branch with `origin/dev` before starting (`GIT2`). Resolve
+    conflicts on your branch, not on `dev`.
+2.  Make the change. Run `devtools::document()` if a header changed. Run
+    the tests, then `devtools::check()`.
+3.  Commit with a message that says why the change was made and gives
+    the evidence: before and after output, or test results.
+4.  Push to `origin/dev_<name>` and open a pull request into `dev`. One
+    function per commit and per pull request keeps review possible
+    (`GIT4`, proposed).
+5.  A core team member reviews and merges. Periodically the core team
+    merges `dev` into `main` and submits to CRAN.
+
+A fix merged to `dev` is not in the CRAN release or in a default
+`install_github()` call. When you tell a user their bug is fixed, tell
+them to install with `ref = "dev"` (`GIT3`).
+
+### Continuous integration
+
+Every push to `dev` or `main` runs `R CMD check` on GitHub Actions
+across macOS, Windows and Ubuntu, on the release and development
+versions of R. You receive an email when a check fails, with a link to
+the log. Fix the failure and push again. The check on the pull request
+must be green before merging.
+
+### NEWS
+
+Record user-visible changes in `NEWS.md` under the development version
+heading: bug fixes with the symptom, behaviour changes marked as such,
+functions moved between packages.
+
+## The function-review campaign {#sec-campaign}
+
+In 2026 the team agreed to review and improve every function in the
+suite, more than 200, with one standard procedure. The procedure is a
+Claude Code skill, `dartr-function-review`, in the `dartrverse-skills`
+repository (<https://github.com/mijangos81/dartrverse-skills>). Its
+conventions catalogue is the source of the rule identifiers used in this
+guide.
+
+The skill is advisory. It never changes code on its own judgement. One
+invocation covers one function:
+
+1.  **Review.** The skill claims the function in
+    `function-review/manifest.csv` on `dev`, writes a characterization
+    test, then reviews the function on two axes: standards (is it built
+    as this guide says?) and specification (does it do what its help
+    page says?). It writes a report to
+    `function-review/reports/<package>/<function>.md` and prints a
+    findings table.
+2.  **Approval.** The custodian ticks the findings to apply. Changes
+    that alter behaviour are approved separately, by their consequence
+    stated in plain words.
+3.  **Apply.** The skill applies the approved changes only, re-runs the
+    characterization test, checks that every behavioural difference maps
+    to an approved finding, commits, pushes and opens a pull request
+    into `dev` with the report linked.
+
+Install the skill once, then inside any `dartR.*` checkout say
+`review gl.report.callrate` to a Claude Code session. Nothing is changed
+without your approval, so running the review on a function you maintain
+is also the fastest way to give feedback on the rules: a wrong or
+missing finding becomes a new fixture the skill must keep catching.
+
+## References
+
+Georges, A., Gruber, B. and Mijangos, J.L. (2021). *SNP Analysis using
+dartR: For the Developer*, version 2. Institute for Applied Ecology,
+University of Canberra.
+
+Gruber, B., Unmack, P.J., Berry, O. and Georges, A. (2018). dartR: an R
+package to facilitate analysis of SNP data generated from reduced
+representation genome sequencing. *Molecular Ecology Resources* 18,
+691–699.
+
+Jombart, T. (2008). adegenet: a R package for the multivariate analysis
+of genetic markers. *Bioinformatics* 24, 1403–1405.
+
+Jombart, T. and Ahmed, I. (2011). adegenet 1.3-1: new tools for the
+analysis of genome-wide SNP data. *Bioinformatics* 27, 3070–3071.
+
+Mijangos, J.L., Gruber, B., Berry, O., Pacioni, C. and Georges, A.
+(2022). dartR v2: an accessible genetic analysis platform for
+conservation, ecology and agriculture. *Methods in Ecology and
+Evolution* 13, 2150–2158.
+
+Wickham, H. *The tidyverse style guide*. <https://style.tidyverse.org>.
+
+## Appendix: function proforma {#sec-proforma}
+
+Copy this skeleton for a new function. Delete the blocks that do not
+apply. The `ADD TO HISTORY` block is for functions that return a
+modified object; report functions omit it and return the input
+unaltered.
+
+``` r
+#' @name gl.<verb>.<noun>
+#' @title <Short informative title, no full stop>
+#' @family <function group>
+#'
+#' @description
+#' <One short paragraph.>
+#'
+#' @details
+#' <What the function does, how, and any caveats. Every claim here must be
+#' true of the code.>
+#'
+#' @param x Name of the genlight object containing the SNP or presence/absence
+#' (SilicoDArT) data [required].
+#' @param <name> <description> [default <value>].
+#' @param plot.display If TRUE, resultant plots are displayed in the plot
+#' window [default TRUE].
+#' @param plot.theme Theme for the plot. See Details for options
+#' [default theme_dartR()].
+#' @param plot.colors List of two color names for the borders and fill of the
+#' plots [default c("#2171B5","#6BAED6")].
+#' @param plot.dir Directory to save the plot RDS files [default as specified
+#' by the global working directory or tempdir()].
+#' @param plot.file Name for the RDS binary file to save (base name only,
+#' exclude extension) [default NULL].
+#' @param verbose Verbosity: 0, silent or fatal errors; 1, begin and end; 2,
+#' progress log; 3, progress and results summary; 5, full report
+#' [default NULL, adopting the global verbosity set by gl.set.verbosity(),
+#' or 2 if no global is set].
+#' @param ... Parameters passed to function \link[ggplot2]{ggsave},
+#' such as width and height, when the ggplot is to be saved.
+#'
+#' @return <The returned object, or "The unchanged genlight object".>
+#'
+#' @author Author(s): <name(s)>. Custodian: <name> -- Post to
+#' \url{https://groups.google.com/d/forum/dartr}
+#'
+#' @examples
+#' if (isTRUE(getOption("dartR_fbm"))) testset.gl <- gl.gen2fbm(testset.gl)
+#' out <- gl.<verb>.<noun>(testset.gl)
+#'
+#' @references <literature, if any>
+#' @seealso \code{\link{<related function>}}
+#' @importFrom <package> <function>
+#' @export
+
+gl.<verb>.<noun> <- function(x,
+                             <parameter> = <default>,
+                             plot.display = TRUE,
+                             plot.theme = theme_dartR(),
+                             plot.colors = NULL,
+                             plot.dir = NULL,
+                             plot.file = NULL,
+                             verbose = NULL,
+                             ...) {
+
+  # SET VERBOSITY
+  verbose <- gl.check.verbosity(verbose)
+  if (verbose == 0) plot.display <- FALSE
+
+  # SET WORKING DIRECTORY
+  plot.dir <- gl.check.wd(plot.dir, verbose = 0)
+
+  # SET COLOURS
+  if (is.null(plot.colors)) {
+    plot.colors <- c("#2171B5", "#6BAED6")
+  } else if (length(plot.colors) > 2) {
+    if (verbose >= 2) {
+      cat(warn("  More than 2 colors specified, only the first 2 are used\n"))
+    }
+    plot.colors <- plot.colors[1:2]
+  }
+
+  # FLAG SCRIPT START
+  funname <- match.call()[[1]]
+  utils.flag.start(func = funname, verbose = verbose)
+
+  # CHECK DATATYPE
+  datatype <- utils.check.datatype(x, verbose = verbose)
+
+  # FUNCTION SPECIFIC ERROR CHECKING
+  # Packages in Suggests
+  pkg <- "<package>"
+  if (!(requireNamespace(pkg, quietly = TRUE))) {
+    stop(error("Package", pkg, "needed for this function to work. Please install it.\n"))
+  }
+  # Parameters: warn and coerce when a default exists, stop otherwise
+  if (<condition>) {
+    stop(error("  <message>\n"))
+  }
+
+  # DO THE JOB
+  <main body>
+  # Keep loc.metrics / ind.metrics / flags in step with the genotypes (DAT2-DAT4)
+
+  # PLOTS
+  p3 <- <ggplot object>
+  if (plot.display) print(p3)
+  if (!is.null(plot.file)) {
+    tmp <- utils.plot.save(p3, dir = plot.dir, file = plot.file,
+                           verbose = verbose)
+  }
+
+  # ADD TO HISTORY (modifying functions only)
+  nh <- length(x2@other$history)
+  x2@other$history[[nh + 1]] <- match.call()
+
+  # FLAG SCRIPT END
+  if (verbose >= 1) {
+    cat(report("Completed:", funname, "\n"))
+  }
+
+  # RETURN
+  invisible(x2)
+}
+```

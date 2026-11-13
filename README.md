@@ -2,19 +2,23 @@
 
 Claude Code skills for the dartRverse development team.
 
-**Status: draft for team review.** The team agreed to use Claude Code to
+**Status: in use.** The team agreed to use Claude Code to
 improve and debug the 200+ functions of the dartRverse packages with one
 standardised, partly automated procedure. This repository is that
-procedure, written down and executable. Before the campaign starts, it
-needs your feedback — [how to give it](#how-to-give-feedback) is below,
+procedure, written down and executable. The campaign has run: on
+24 September 2026 the manifest in dartR.base
+(`function-review/manifest.csv` on `dev`) listed 286 functions, 281 of
+them done, 4 moved to another package and 1 removed. Feedback is still
+wanted, above all on the 16 `[proposed]` rules, which are still marked as
+awaiting ratification: [how to give it](#how-to-give-feedback) is below,
 and the [open questions](#open-questions-for-the-team) list what is
-genuinely undecided.
+undecided.
 
 Current skills:
 
 | Skill | Purpose |
 |---|---|
-| `dartr-function-review` (v3.0.0) | Review-and-improve workflow for one dartRverse function, existing or newly written by a member: advisory review → member approval → apply → PR |
+| `dartr-function-review` (v3.1.0) | Review-and-improve workflow for one dartRverse function, existing or newly written by a member: advisory review → member approval → apply → PR |
 
 ## What the skill does
 
@@ -96,7 +100,7 @@ because a function can pass one and fail the other:
 skills/dartr-function-review/
   SKILL.md                  the workflow: phases, gates, escalation rules
   references/
-    dartr-conventions.md    48 numbered rules the review cites
+    dartr-conventions.md    50 numbered rules the review cites
     report-contract.md      structure every report follows (+ JSON block)
     pr-template.md          MR title/body structure
     style.md                prose style (Google developer-docs base + team deltas)
@@ -116,7 +120,7 @@ this README cites a rule ID the catalogue does not define. Each rule is
 marked:
 
 - **[confirmed]** (34 rules) — matches current code; the skill enforces it.
-- **[proposed]** (14 rules) — modernisation awaiting team ratification;
+- **[proposed]** (16 rules) — modernisation awaiting team ratification;
   the skill reports against these but labels the findings "proposed rule"
   and never blocks on them.
 
@@ -147,22 +151,21 @@ evidence-in-PR), `DAT6` (FBM-awareness / no needless densification),
 The full trial report format is in
 `references/report-contract.md`; a real filled-in example lives in
 `dartR.base` at `function-review/reports/dartR.base/gl.report.callrate.md`
-(on Luis's working tree until the campaign-infrastructure PR).
+(on the `dev` branch).
 
 ## Open questions for the team
 
-1. Ratify or amend the 14 `[proposed]` conventions (see above).
+1. Ratify or amend the 16 `[proposed]` conventions (see above).
 2. `Config/testthat/edition: 3` in each package DESCRIPTION, or per-test
-   `local_edition(3)`? (The campaign creates the first test suites.)
-3. Where do campaign artifacts live — `function-review/` folder on `dev`
-   (current assumption: manifest + reports, removed at campaign end), or
-   somewhere else?
+   `local_edition(3)`? On `dev`, dartR.sexlinked and dartRverse set it in
+   DESCRIPTION and the other five packages do not.
+3. Campaign artifacts: the campaign kept the manifest and the reports in
+   `function-review/` on `dev`. Remove them now that it has run (the
+   original assumption), or keep them as the record?
 4. Scope check: per function, the skill fixes bugs + docs + conventions
    conformance; performance/FBM work only when it is itself a finding.
    Right scope?
-5. Claiming: a `manifest.csv` on `dev` (current assumption) vs GitHub
-   issues per function.
-6. Transfer this repository to `green-striped-gecko` (currently under
+5. Transfer this repository to `green-striped-gecko` (currently under
    `mijangos81` because Luis lacks org repo-creation rights).
 
 ## How to give feedback

@@ -1,7 +1,7 @@
 ---
 name: dartr-function-review
 description: Standardized review-and-improve workflow for a single dartRverse function (gl.*, utils.*), existing or new. Use when asked to review, improve, debug, audit, or standardize a dartR function as part of the function-review campaign, e.g. "review gl.report.callrate", "run the function review on gl.impute", "next function in the manifest" — and when a dartR member wants to add a function they have already written to a dartR.* package, e.g. "add my gl.foo from ~/foo.R to dartR.popgen", "format my new function for dartR", "contribute this function". Produces an advisory report first; changes are applied only after a dartR team member approves specific findings.
-version: 3.0.0
+version: 3.1.0
 ---
 
 # dartR function review

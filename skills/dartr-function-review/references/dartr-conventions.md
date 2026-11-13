@@ -108,6 +108,14 @@ The canonical anatomy of a `gl.*` function, in order:
 - **VRB4** [proposed] Warnings that affect results (e.g. a cap hit, loci
   silently exempted from processing) print at `verbose >= 1`, not `>= 2` —
   a user running quietly must still learn their output is partial.
+- **VRB5** [proposed] `verbose = 0` is fully silent: no console output of
+  any kind and no plot, even when the function's own plot argument
+  defaults to `TRUE`. Idiom, straight after SET VERBOSITY:
+  `if (verbose == 0) plot.display <- FALSE`. Check both halves
+  empirically: `capture.output()` of a call at `verbose = 0` is empty, and
+  no plot window opens. Fatal errors still fire (VRB3).
+  *(Applied by the function-review campaign from 26 Aug 2026 and stated in
+  the developer guide, but absent from this catalogue until v3.1.0.)*
 
 ## DAT — Data structure integrity
 

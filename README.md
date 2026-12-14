@@ -9,7 +9,7 @@ procedure, written down and executable. The campaign has run: on
 24 September 2026 the manifest in dartR.base
 (`function-review/manifest.csv` on `dev`) listed 286 functions, 281 of
 them done, 4 moved to another package and 1 removed. Feedback is still
-wanted, above all on the 16 `[proposed]` rules, which are still marked as
+wanted, above all on the 15 `[proposed]` rules, which are still marked as
 awaiting ratification: [how to give it](#how-to-give-feedback) is below,
 and the [open questions](#open-questions-for-the-team) list what is
 undecided.
@@ -18,7 +18,7 @@ Current skills:
 
 | Skill | Purpose |
 |---|---|
-| `dartr-function-review` (v3.1.0) | Review-and-improve workflow for one dartRverse function, existing or newly written by a member: advisory review → member approval → apply → PR |
+| `dartr-function-review` (v3.2.0) | Review-and-improve workflow for one dartRverse function, existing or newly written by a member: advisory review → member approval → apply → PR |
 
 ## What the skill does
 
@@ -76,7 +76,7 @@ title are shown on screen before anything is pushed.
    `gl.filter.hamming`'s threshold changed from a proportion to a base
    count, and legacy calls with `threshold = 0.2` were silently truncated
    to 0.
-3. **Golden fixtures.** `references/fixtures.md` lists five real
+3. **Golden fixtures.** `references/fixtures.md` lists six real
    historical bugs (e.g. `gl.filter.overshoot` keeping the loci it should
    have removed; the `pop.het` vector recycling). After any edit to the
    skill, it is re-run on a fixture to confirm it still finds the known
@@ -105,6 +105,7 @@ skills/dartr-function-review/
     pr-template.md          MR title/body structure
     style.md                prose style (Google developer-docs base + team deltas)
     fixtures.md             historical bugs the skill must keep finding
+    fbm.md                  file-backed (FBM) objects: helpers, test, traps (DAT6)
 ```
 
 The conventions catalogue was extracted from **"For the Developer"**
@@ -119,8 +120,8 @@ rules: `scripts/check-rule-ids.sh` (also run in CI) fails if the guide or
 this README cites a rule ID the catalogue does not define. Each rule is
 marked:
 
-- **[confirmed]** (34 rules) — matches current code; the skill enforces it.
-- **[proposed]** (16 rules) — modernisation awaiting team ratification;
+- **[confirmed]** (35 rules) — matches current code; the skill enforces it.
+- **[proposed]** (15 rules) — modernisation awaiting team ratification;
   the skill reports against these but labels the findings "proposed rule"
   and never blocks on them.
 
@@ -129,9 +130,8 @@ consequential ones: `PLT2` (pick one plot-saving idiom —
 `plot.file`/`plot.dir` vs `tempdir()`+`gl.list.reports()`; both coexist
 today, ~35 vs ~60 files), `API1–API3` (back-compatibility policy — today
 none is written down), `TST2–TST3` (snapshot-before-modify and
-evidence-in-PR), `DAT6` (FBM-awareness / no needless densification),
-`FS11` (`inherits()` over `class(x)[1]`). Full list and rationale in
-`references/dartr-conventions.md`.
+evidence-in-PR), `FS11` (`inherits()` over `class(x)[1]`). Full list
+and rationale in `references/dartr-conventions.md`.
 
 ## Trial results (why we think this works)
 
@@ -155,7 +155,7 @@ The full trial report format is in
 
 ## Open questions for the team
 
-1. Ratify or amend the 16 `[proposed]` conventions (see above).
+1. Ratify or amend the 15 `[proposed]` conventions (see above).
 2. `Config/testthat/edition: 3` in each package DESCRIPTION, or per-test
    `local_edition(3)`? On `dev`, dartR.sexlinked and dartRverse set it in
    DESCRIPTION and the other five packages do not.
@@ -163,8 +163,9 @@ The full trial report format is in
    `function-review/` on `dev`. Remove them now that it has run (the
    original assumption), or keep them as the record?
 4. Scope check: per function, the skill fixes bugs + docs + conventions
-   conformance; performance/FBM work only when it is itself a finding.
-   Right scope?
+   conformance; performance work only when it is itself a finding.
+   Right scope? (A silent full decode of a file-backed object is a
+   finding: `DAT6` is confirmed since v3.2.0.)
 5. Transfer this repository to `green-striped-gecko` (currently under
    `mijangos81` because Luis lacks org repo-creation rights).
 

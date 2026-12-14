@@ -1,7 +1,7 @@
 ---
 name: dartr-function-review
 description: Standardized review-and-improve workflow for a single dartRverse function (gl.*, utils.*), existing or new. Use when asked to review, improve, debug, audit, or standardize a dartR function as part of the function-review campaign, e.g. "review gl.report.callrate", "run the function review on gl.impute", "next function in the manifest" — and when a dartR member wants to add a function they have already written to a dartR.* package, e.g. "add my gl.foo from ~/foo.R to dartR.popgen", "format my new function for dartR", "contribute this function". Produces an advisory report first; changes are applied only after a dartR team member approves specific findings.
-version: 3.1.0
+version: 3.2.0
 ---
 
 # dartR function review
@@ -26,6 +26,8 @@ finding; `[proposed]` rules generate findings labelled "proposed rule", never
 BLOCKERs). Report format: `references/report-contract.md`. Commit/PR format:
 `references/pr-template.md`. Prose style for reports, chat hand-offs, and
 MRs: `references/style.md` — read it before writing any of the three.
+File-backed (FBM) objects: `references/fbm.md` — read it before reviewing
+any function that accepts SNP data.
 
 ## Intake — new functions only
 
@@ -74,6 +76,10 @@ Skip this section for a function already in a package.
    `devtools::load_all()` so it runs against the package's own helpers. If output is stochastic, set a seed; if a
    snapshot is impracticable (pure plotting, interactive), record that in
    the report's Coverage section with a reason — never silently skip.
+   If the function accepts SNP data, run the same calls on a file-backed
+   copy (`fbm_pair()` in `references/fbm.md`) and record whether gen and
+   FBM agree, and whether the call decodes the whole FBM. A difference or
+   an error on the FBM copy is a DAT6 finding, not a reason to skip.
 
 4. **Run the review.** Two independent axes, never blended:
    - **Standards axis** (is it built right?): walk the conventions
@@ -89,7 +95,9 @@ Skip this section for a function already in a package.
      Spec finding.
    Apply the recurring-bug lenses (the historical classes in DAT/PLT rules):
    ploidy loss, metadata desync, plot/results coupling, inverted filter
-   logic, platform-specific calls, FBM densification, silent API traps.
+   logic, platform-specific calls, FBM densification (DAT6: every
+   `as.matrix()`, `seppop()` and `gl.fbm2gen()` on genotypes; replacements
+   in `references/fbm.md`), silent API traps.
    For every finding: severity, confidence, rule ID, `file:line`, a concrete
    failure scenario, and a proposed change. False-positive discipline: when
    a rule and clearly-newer code intent disagree, flag the rule, not the
@@ -154,7 +162,9 @@ deferred, with any modification verbatim). Nothing else in this phase.
    map to an approved finding — an unexplained diff is a defect in the fix;
    stop and report it. Update snapshots only for approved behavior changes.
    Run `devtools::document()` if any roxygen changed; run the function on
-   reference data at `verbose = 3` end to end.
+   reference data at `verbose = 3` end to end. If the function accepts SNP
+   data, the gen-versus-FBM test from `references/fbm.md` must pass at
+   both block sizes.
    **New functions** also: confirm `@export` and the NAMESPACE entry after
    `devtools::document()`; add a NEWS entry under the development version
    ("New function `gl.foo()` …", crediting the member); run

@@ -14,6 +14,7 @@ regression in the skill — fix the skill, not the fixture.
 | `gl.test.heterozygosity` | parent of `a018871` | `plot.out = FALSE` returned empty results | PLT3 results coupled to plotting | HIGH |
 | `gl.read.csv` | parent of `f13efcb` | `gen2fbm` ran unconditionally and wiped ploidy | DAT1 ploidy integrity | HIGH |
 | `gl.filter.hamming` | parent of `a67aa07` | legacy proportion threshold (0<t<1) silently truncated to 0 by Rcpp int coercion | API1 silent semantic change | HIGH |
+| `gl.allele.freq` | parent of `69d68f6` | file-backed object decoded in full: `colMeans(as.matrix(x))`, and `seppop()` + `as.matrix()` for `by = "pop"` | DAT6 FBM densification | MEDIUM |
 
 Negative fixture discipline: when a shipped review misses a real defect
 that later surfaces, add the case here in the same commit as the skill fix,

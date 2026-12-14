@@ -141,11 +141,18 @@ The canonical anatomy of a `gl.*` function, in order:
 - **DAT5** [confirmed] Functions accepting external genlight objects should
   tolerate objects not built by dartR; where structure is assumed, either
   run/require `gl.compliance.check()` or fail with a clear message.
-- **DAT6** [proposed] FBM-awareness: functions must work on FBM-backed
-  dartR objects or refuse them explicitly. Avoid full densification
-  (`as.matrix(x)`) when an accessor (`glNA()`, locus metrics) or
-  column-wise access serves; a function that silently materializes a
-  100 GB matrix is a finding.
+- **DAT6** [confirmed] FBM-awareness: a function that accepts SNP data
+  must give the same result on a file-backed dartR object as on the
+  in-memory one, or refuse it with `stop(error(...))`. It must not decode
+  the whole genotype matrix (`as.matrix(x)`, `seppop()` copies,
+  `gl.fbm2gen()`) when a dartR.base `utils.fbm.*` helper computes the
+  same values in blocks of loci. Where the algorithm needs the whole
+  matrix, decode through `utils.fbm.decode()`, which states the memory
+  and stops above a limit, never silently. Helpers, test pattern and
+  traps: `references/fbm.md`.
+  *(Confirmed from dartR.base 1.3.0, Nov 2026: the suite's report, filter,
+  distance, reader and downstream functions were converted this way and
+  are tested gen against FBM. Proposed until v3.2.0.)*
 
 ## DEP — Dependencies
 

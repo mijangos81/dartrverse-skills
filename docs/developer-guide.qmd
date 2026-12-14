@@ -608,11 +608,18 @@ converts in that direction, block by block, and `gl.fbm2gen()` converts
 back. Setting `options(dartR_fbm = TRUE)` makes the packaged examples
 run on file-backed objects.
 
-The rule for new code (`DAT6`, proposed): a function must work on a
-file-backed object or refuse it with a clear message. Avoid
-`as.matrix(x)` when an accessor such as `glNA()`, the locus metrics, or
-column-wise access serves. A function that silently materialises a 100
-GB matrix is a review finding.
+The rule (`DAT6`): a function that accepts SNP data must give the same
+result on a file-backed object as on an in-memory one, or refuse it with
+a clear message. Do not decode the whole matrix with `as.matrix(x)` or
+`seppop()` when a dartR.base helper computes the same values in blocks
+of loci: `utils.fbm.colwise()` for one value per locus,
+`utils.fbm.rowwise()` with `utils.fbm.count.mean()` for one value per
+individual, `utils.fbm.pair.counts()` for distances between individuals.
+When the algorithm needs the whole matrix, decode it with
+`utils.fbm.decode()`, which reports the memory needed and stops above a
+limit instead of exhausting memory. Test both storage types on the same
+small object and require identical results. The skill's
+`references/fbm.md` lists the helpers, the test and the known traps.
 
 ### Traps for the unwary
 
@@ -651,29 +658,35 @@ a fix cannot be reviewed.
 
 Comprehensibility comes first, but do not be needlessly slow. The common
 mistake is recomputing inside a loop something that does not depend on
-the loop index:
+the loop index. This loop computes the allele frequency of each locus:
 
 ``` r
-for (i in 1:nLoc(x)) {
-  n <- nInd(x)
-  var[i] <- sum(as.matrix(x)[i, ]) / n
+p <- numeric(nLoc(x))
+for (i in seq_len(nLoc(x))) {
+  mat <- as.matrix(x)
+  p[i] <- mean(mat[, i], na.rm = TRUE) / 2
 }
 ```
 
-This converts the whole object to a matrix on every iteration. Hoist the
-invariants (`STY2`):
+It converts the whole object to a matrix on every iteration. Hoist the
+invariant out of the loop (`STY2`):
 
 ``` r
 mat <- as.matrix(x)
-n <- nInd(x)
+p <- numeric(nLoc(x))
 for (i in seq_len(nLoc(x))) {
-  var[i] <- sum(mat[i, ])
+  p[i] <- mean(mat[, i], na.rm = TRUE) / 2
 }
-var <- var / n
 ```
 
-On a file-backed object even the single `as.matrix()` may be too much;
-see `DAT6`.
+`as.matrix(x)` puts individuals in rows and loci in columns, so locus
+`i` is `mat[, i]`; `mat[i, ]` is individual `i`. Here R does the loop
+for you: `colMeans(mat, na.rm = TRUE) / 2` returns the same values.
+
+On a file-backed object even the single `as.matrix()` may not fit in
+memory (`DAT6`).
+`utils.fbm.colwise(x, function(m) colMeans(m, na.rm = TRUE) / 2)`
+returns the same values, reading the file in blocks of loci.
 
 ### Do not change behaviour silently
 

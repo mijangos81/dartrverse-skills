@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.10.18">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -2614,7 +2614,7 @@ vertical-align: -.125em;
 <section id="sec-fbm" class="level3" data-number="7.5">
 <h3 data-number="7.5" class="anchored" data-anchor-id="sec-fbm"><span class="header-section-number">7.5</span> File-backed genotypes</h3>
 <p>Datasets now reach hundreds of thousands of loci and thousands of individuals. A dartR object can therefore hold its genotypes in an <code>FBM.code256</code> matrix from the bigstatsr package, stored on disk, in the <code>@fbm</code> slot, with the in-memory <code>@gen</code> slot empty. <code>gl.gen2fbm()</code> converts in that direction, block by block, and <code>gl.fbm2gen()</code> converts back. Setting <code>options(dartR_fbm = TRUE)</code> makes the packaged examples run on file-backed objects.</p>
-<p>The rule for new code (<code>DAT6</code>, proposed): a function must work on a file-backed object or refuse it with a clear message. Avoid <code>as.matrix(x)</code> when an accessor such as <code>glNA()</code>, the locus metrics, or column-wise access serves. A function that silently materialises a 100 GB matrix is a review finding.</p>
+<p>The rule (<code>DAT6</code>): a function that accepts SNP data must give the same result on a file-backed object as on an in-memory one, or refuse it with a clear message. Do not decode the whole matrix with <code>as.matrix(x)</code> or <code>seppop()</code> when a dartR.base helper computes the same values in blocks of loci: <code>utils.fbm.colwise()</code> for one value per locus, <code>utils.fbm.rowwise()</code> with <code>utils.fbm.count.mean()</code> for one value per individual, <code>utils.fbm.pair.counts()</code> for distances between individuals. When the algorithm needs the whole matrix, decode it with <code>utils.fbm.decode()</code>, which reports the memory needed and stops above a limit instead of exhausting memory. Test both storage types on the same small object and require identical results. The skill’s <code>references/fbm.md</code> lists the helpers, the test and the known traps.</p>
 </section>
 <section id="traps-for-the-unwary" class="level3" data-number="7.6">
 <h3 data-number="7.6" class="anchored" data-anchor-id="traps-for-the-unwary"><span class="header-section-number">7.6</span> Traps for the unwary</h3>
@@ -2636,19 +2636,20 @@ vertical-align: -.125em;
 </section>
 <section id="write-efficient-code" class="level3" data-number="8.2">
 <h3 data-number="8.2" class="anchored" data-anchor-id="write-efficient-code"><span class="header-section-number">8.2</span> Write efficient code</h3>
-<p>Comprehensibility comes first, but do not be needlessly slow. The common mistake is recomputing inside a loop something that does not depend on the loop index:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="fu">nLoc</span>(x)) {</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">nInd</span>(x)</span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  var[i] <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">as.matrix</span>(x)[i, ]) <span class="sc">/</span> n</span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>This converts the whole object to a matrix on every iteration. Hoist the invariants (<code>STY2</code>):</p>
+<p>Comprehensibility comes first, but do not be needlessly slow. The common mistake is recomputing inside a loop something that does not depend on the loop index. This loop computes the allele frequency of each locus:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">nLoc</span>(x))</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(<span class="fu">nLoc</span>(x))) {</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  mat <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(x)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  p[i] <span class="ot">&lt;-</span> <span class="fu">mean</span>(mat[, i], <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="dv">2</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>It converts the whole object to a matrix on every iteration. Hoist the invariant out of the loop (<code>STY2</code>):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>mat <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(x)</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="fu">nInd</span>(x)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">nLoc</span>(x))</span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(<span class="fu">nLoc</span>(x))) {</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  var[i] <span class="ot">&lt;-</span> <span class="fu">sum</span>(mat[i, ])</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>var <span class="ot">&lt;-</span> var <span class="sc">/</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>On a file-backed object even the single <code>as.matrix()</code> may be too much; see <code>DAT6</code>.</p>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  p[i] <span class="ot">&lt;-</span> <span class="fu">mean</span>(mat[, i], <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="dv">2</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>as.matrix(x)</code> puts individuals in rows and loci in columns, so locus <code>i</code> is <code>mat[, i]</code>; <code>mat[i, ]</code> is individual <code>i</code>. Here R does the loop for you: <code>colMeans(mat, na.rm = TRUE) / 2</code> returns the same values.</p>
+<p>On a file-backed object even the single <code>as.matrix()</code> may not fit in memory (<code>DAT6</code>). <code>utils.fbm.colwise(x, function(m) colMeans(m, na.rm = TRUE) / 2)</code> returns the same values, reading the file in blocks of loci.</p>
 </section>
 <section id="do-not-change-behaviour-silently" class="level3" data-number="8.3">
 <h3 data-number="8.3" class="anchored" data-anchor-id="do-not-change-behaviour-silently"><span class="header-section-number">8.3</span> Do not change behaviour silently</h3>

@@ -10,7 +10,7 @@ docs=("$@")
 [ $# -eq 0 ] && docs=(docs/developer-guide.qmd README.md)
 
 # Defined IDs: catalogue lines of the form "- **ABC1** [status] ..."
-defined=$(grep -oE '^- \*\*[A-Z]+[0-9]+\*\*' "$catalogue" | tr -d '*- ' | sort -u)
+defined=$(grep -oE '^- \*\*[A-Z]+[0-9]+\*\*' "$catalogue" | sed -E 's/[-* ]//g' | sort -u)
 prefixes=$(echo "$defined" | sed -E 's/[0-9]+$//' | sort -u | paste -sd'|' -)
 
 status=0

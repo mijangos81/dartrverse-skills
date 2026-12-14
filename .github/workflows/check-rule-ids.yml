@@ -1,0 +1,12 @@
+name: check-rule-ids
+on:
+  push:
+    paths: ['docs/**', 'README.md', 'skills/**/dartr-conventions.md', 'scripts/check-rule-ids.sh']
+  pull_request:
+    paths: ['docs/**', 'README.md', 'skills/**/dartr-conventions.md', 'scripts/check-rule-ids.sh']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-rule-ids.sh

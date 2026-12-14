@@ -108,6 +108,14 @@ The canonical anatomy of a `gl.*` function, in order:
 - **VRB4** [proposed] Warnings that affect results (e.g. a cap hit, loci
   silently exempted from processing) print at `verbose >= 1`, not `>= 2` —
   a user running quietly must still learn their output is partial.
+- **VRB5** [proposed] `verbose = 0` is fully silent: no console output of
+  any kind and no plot, even when the function's own plot argument
+  defaults to `TRUE`. Idiom, straight after SET VERBOSITY:
+  `if (verbose == 0) plot.display <- FALSE`. Check both halves
+  empirically: `capture.output()` of a call at `verbose = 0` is empty, and
+  no plot window opens. Fatal errors still fire (VRB3).
+  *(Applied by the function-review campaign from 26 Aug 2026 and stated in
+  the developer guide, but absent from this catalogue until v3.1.0.)*
 
 ## DAT — Data structure integrity
 
@@ -133,11 +141,18 @@ The canonical anatomy of a `gl.*` function, in order:
 - **DAT5** [confirmed] Functions accepting external genlight objects should
   tolerate objects not built by dartR; where structure is assumed, either
   run/require `gl.compliance.check()` or fail with a clear message.
-- **DAT6** [proposed] FBM-awareness: functions must work on FBM-backed
-  dartR objects or refuse them explicitly. Avoid full densification
-  (`as.matrix(x)`) when an accessor (`glNA()`, locus metrics) or
-  column-wise access serves; a function that silently materializes a
-  100 GB matrix is a finding.
+- **DAT6** [confirmed] FBM-awareness: a function that accepts SNP data
+  must give the same result on a file-backed dartR object as on the
+  in-memory one, or refuse it with `stop(error(...))`. It must not decode
+  the whole genotype matrix (`as.matrix(x)`, `seppop()` copies,
+  `gl.fbm2gen()`) when a dartR.base `utils.fbm.*` helper computes the
+  same values in blocks of loci. Where the algorithm needs the whole
+  matrix, decode through `utils.fbm.decode()`, which states the memory
+  and stops above a limit, never silently. Helpers, test pattern and
+  traps: `references/fbm.md`.
+  *(Confirmed from dartR.base 1.3.0, Nov 2026: the suite's report, filter,
+  distance, reader and downstream functions were converted this way and
+  are tested gen against FBM. Proposed until v3.2.0.)*
 
 ## DEP — Dependencies
 

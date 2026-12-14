@@ -74,8 +74,15 @@ Checks run and checks skipped, skips with reasons — never silent:
 ```
 - Standards walk: FS, DOC, VRB, DAT, DEP, PLT, STY — run
 - Spec: behavior vs roxygen on platypus.gl — run
-- FBM path (DAT6): SKIPPED — no FBM fixture available for this function
+- FBM path (DAT6): run — gen and FBM identical at block sizes 1 GB and
+  one locus; no full decode (fixture and test in references/fbm.md)
 ```
+
+The FBM path is skipped only with one of these reasons: "not applicable —
+function accepts no SNP data"; "refuses FBM by design — error message
+checked"; or "not run — <environment reason>" (e.g. bigstatsr not
+installed). A function that fails on the FBM copy gets a finding, not a
+skip.
 
 ### 6. Approval (filled in Phase B)
 
@@ -112,7 +119,7 @@ prose:
     {"id": "F1", "severity": "HIGH", "confidence": "high", "rule": "API1",
      "status": "approved", "change": 1}
   ],
-  "coverage_skipped": ["DAT6: no FBM fixture"],
+  "coverage_skipped": [],
   "status": "pr-open",
   "pr": 236
 }
